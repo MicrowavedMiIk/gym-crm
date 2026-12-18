@@ -1,17 +1,23 @@
 package com.gymcrm.facade;
 
-import com.gymcrm.model.Trainee;
-import com.gymcrm.model.Trainer;
-import com.gymcrm.model.Training;
-import com.gymcrm.model.TrainingType;
+import com.gymcrm.dto.Credentials;
+import com.gymcrm.dto.NewTraining;
+import com.gymcrm.dto.TraineeProfile;
+import com.gymcrm.dto.TraineeTrainingCriteria;
+import com.gymcrm.dto.TraineeUpdate;
+import com.gymcrm.dto.TrainerProfile;
+import com.gymcrm.dto.TrainerSummary;
+import com.gymcrm.dto.TrainerTrainingCriteria;
+import com.gymcrm.dto.TrainerUpdate;
+import com.gymcrm.dto.TrainingInfo;
 import com.gymcrm.service.TraineeService;
 import com.gymcrm.service.TrainerService;
 import com.gymcrm.service.TrainingService;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 @Component
 public class GymFacade {
@@ -27,52 +33,78 @@ public class GymFacade {
         this.trainingService = trainingService;
     }
 
-    public Trainee createTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address) {
-        return traineeService.create(firstName, lastName, dateOfBirth, address);
-    }
-
-    public Trainee updateTrainee(Trainee trainee) {
-        return traineeService.update(trainee);
-    }
-
-    public void deleteTrainee(Long id) {
-        traineeService.delete(id);
-    }
-
-    public Optional<Trainee> getTrainee(Long id) {
-        return traineeService.findById(id);
-    }
-
-    public List<Trainee> listTrainees() {
-        return traineeService.findAll();
-    }
-
-    public Trainer createTrainer(String firstName, String lastName, TrainingType specialization) {
+    public Credentials createTrainer(String firstName, String lastName, String specialization) {
         return trainerService.create(firstName, lastName, specialization);
     }
 
-    public Trainer updateTrainer(Trainer trainer) {
-        return trainerService.update(trainer);
+    public Credentials createTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address) {
+        return traineeService.create(firstName, lastName, dateOfBirth, address);
     }
 
-    public Optional<Trainer> getTrainer(Long id) {
-        return trainerService.findById(id);
+    public boolean traineeCredentialsMatch(Credentials credentials) {
+        return traineeService.credentialsMatch(credentials);
     }
 
-    public List<Trainer> listTrainers() {
-        return trainerService.findAll();
+    public boolean trainerCredentialsMatch(Credentials credentials) {
+        return trainerService.credentialsMatch(credentials);
     }
 
-    public Training createTraining(Long traineeId, Long trainerId, String name, TrainingType type,
-                                   LocalDate date, int durationMinutes) {
-        return trainingService.create(traineeId, trainerId, name, type, date, durationMinutes);
+    public TrainerProfile getTrainerByUsername(Credentials credentials, String username) {
+        return trainerService.findByUsername(credentials, username);
     }
 
-    public Optional<Training> getTraining(Long id) {
-        return trainingService.findById(id);
+    public TraineeProfile getTraineeByUsername(Credentials credentials, String username) {
+        return traineeService.findByUsername(credentials, username);
     }
 
-    public List<Training> listTrainings() {
-        return trainingService.findAll();
+    public void changeTraineePassword(Credentials credentials, String newPassword) {
+        traineeService.changePassword(credentials, newPassword);
+    }
+
+    public void changeTrainerPassword(Credentials credentials, String newPassword) {
+        trainerService.changePassword(credentials, newPassword);
+    }
+
+    public TrainerProfile updateTrainer(Credentials credentials, TrainerUpdate update) {
+        return trainerService.update(credentials, update);
+    }
+
+    public TraineeProfile updateTrainee(Credentials credentials, TraineeUpdate update) {
+        return traineeService.update(credentials, update);
+    }
+
+    public boolean switchTraineeActivation(Credentials credentials) {
+        return traineeService.toggleActive(credentials);
+    }
+
+    public boolean switchTrainerActivation(Credentials credentials) {
+        return trainerService.toggleActive(credentials);
+    }
+
+    public void deleteTrainee(Credentials credentials, String username) {
+        traineeService.delete(credentials, username);
+    }
+
+    public List<TrainingInfo> getTraineeTrainings(Credentials credentials, String username,
+                                                  TraineeTrainingCriteria criteria) {
+        return traineeService.findTrainings(credentials, username, criteria);
+    }
+
+    public List<TrainingInfo> getTrainerTrainings(Credentials credentials, String username,
+                                                  TrainerTrainingCriteria criteria) {
+        return trainerService.findTrainings(credentials, username, criteria);
+    }
+
+    public TrainingInfo addTraining(Credentials credentials, NewTraining training) {
+        return trainingService.add(credentials, training);
+    }
+
+    public List<TrainerSummary> getUnassignedTrainers(Credentials credentials, String traineeUsername) {
+        return traineeService.findUnassignedTrainers(credentials, traineeUsername);
+    }
+
+    public List<TrainerSummary> updateTraineeTrainers(Credentials credentials, String traineeUsername,
+                                                      Collection<String> trainerUsernames) {
+        return traineeService.updateTrainers(credentials, traineeUsername, trainerUsernames);
     }
 }

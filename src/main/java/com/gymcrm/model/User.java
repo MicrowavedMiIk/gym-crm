@@ -1,30 +1,37 @@
 package com.gymcrm.model;
 
-public abstract class User implements Identifiable {
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
-    private Long userId;
+@Entity
+@Table(name = "users")
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "first_name", nullable = false)
     private String firstName;
+
+    @Column(name = "last_name", nullable = false)
     private String lastName;
+
+    @Column(nullable = false, unique = true)
     private String username;
+
+    @Column(nullable = false)
     private String password;
+
+    @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    @Override
     public Long getId() {
-        return userId;
-    }
-
-    @Override
-    public void setId(Long id) {
-        this.userId = id;
+        return id;
     }
 
     public String getFirstName() {
@@ -67,17 +74,24 @@ public abstract class User implements Identifiable {
         this.active = active;
     }
 
-    protected void copyInto(User target) {
-        target.userId = userId;
-        target.firstName = firstName;
-        target.lastName = lastName;
-        target.username = username;
-        target.password = password;
-        target.active = active;
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof User other)) {
+            return false;
+        }
+        return getId() != null && getId().equals(other.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return User.class.hashCode();
     }
 
     @Override
     public String toString() {
-        return getClass().getSimpleName() + "{userId=" + userId + ", username=" + username + ", active=" + active + "}";
+        return "User{id=" + id + ", username=" + username + ", active=" + active + "}";
     }
 }

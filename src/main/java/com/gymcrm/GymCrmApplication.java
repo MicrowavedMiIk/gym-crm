@@ -1,14 +1,16 @@
 package com.gymcrm;
 
 import com.gymcrm.config.AppConfig;
+import com.gymcrm.dto.Credentials;
+import com.gymcrm.dto.NewTraining;
+import com.gymcrm.dto.TraineeTrainingCriteria;
+import com.gymcrm.dto.TraineeUpdate;
+import com.gymcrm.dto.TrainerTrainingCriteria;
 import com.gymcrm.facade.GymFacade;
-import com.gymcrm.model.Trainee;
-import com.gymcrm.model.Trainer;
-import com.gymcrm.model.Training;
-import com.gymcrm.model.TrainingType;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public class GymCrmApplication {
 
@@ -16,44 +18,50 @@ public class GymCrmApplication {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(AppConfig.class)) {
             GymFacade gym = context.getBean(GymFacade.class);
 
-            heading("Data loaded from the seed file");
-            System.out.printf("trainees=%d trainers=%d trainings=%d%n",
-                    gym.listTrainees().size(), gym.listTrainers().size(), gym.listTrainings().size());
+            heading("Creating profiles");
+            Credentials nino = gym.createTrainee("Nino", "Beridze", LocalDate.of(1995, 4, 12), "Tbilisi");
+            Credentials levan = gym.createTrainer("Levan", "Kapanadze", "Fitness");
+            Credentials mari = gym.createTrainer("Mari", "Gelashvili", "Yoga");
+            System.out.println(nino + " " + levan + " " + mari);
+            System.out.println("trainee login works: " + gym.traineeCredentialsMatch(nino));
+            System.out.println("trainer login works with trainee data: " + gym.trainerCredentialsMatch(nino));
 
-            heading("Usernames for people with the same name");
-            Trainee firstTrainee = gym.createTrainee("Giorgi", "Beridze", LocalDate.of(1990, 5, 14),
-                    "1 Agmashenebeli Ave, Tbilisi");
-            Trainee secondTrainee = gym.createTrainee("Giorgi", "Beridze", LocalDate.of(1985, 1, 3),
-                    "2 Kazbegi Ave, Tbilisi");
-            Trainer trainer = gym.createTrainer("Giorgi", "Beridze", new TrainingType("Cardio"));
-            System.out.printf("%s, %s, %s%n",
-                    firstTrainee.getUsername(), secondTrainee.getUsername(), trainer.getUsername());
-            System.out.println("password length: " + firstTrainee.getPassword().length());
+            heading("Assigning trainers");
+            System.out.println("not assigned yet: " + gym.getUnassignedTrainers(nino, nino.username()));
+            gym.updateTraineeTrainers(nino, nino.username(), List.of(levan.username()));
+            System.out.println("not assigned now: " + gym.getUnassignedTrainers(nino, nino.username()));
 
-            heading("Update and delete");
-            Trainee toUpdate = gym.getTrainee(secondTrainee.getUserId()).orElseThrow();
-            toUpdate.setAddress("99 New Address");
-            gym.updateTrainee(toUpdate);
-            System.out.println(gym.getTrainee(secondTrainee.getUserId()).orElseThrow().getAddress());
-            gym.deleteTrainee(firstTrainee.getUserId());
-            System.out.println("trainees left: " + gym.listTrainees().size());
+            heading("Adding trainings");
+            gym.addTraining(levan, new NewTraining(nino.username(), levan.username(), "Morning run", "Fitness",
+                    LocalDate.of(2026, 3, 1), 45));
+            gym.addTraining(nino, new NewTraining(nino.username(), mari.username(), "Evening flow", "Yoga",
+                    LocalDate.of(2026, 3, 10), 60));
+            System.out.println(gym.getTraineeTrainings(nino, nino.username(), TraineeTrainingCriteria.none()));
+            System.out.println(gym.getTraineeTrainings(nino, nino.username(),
+                    new TraineeTrainingCriteria(LocalDate.of(2026, 3, 5), null, null, "yoga")));
 
-            heading("Create a training");
-            Training training = gym.createTraining(2L, trainer.getUserId(), "Evening Cardio",
-                    new TrainingType("Cardio"), LocalDate.now().plusDays(1), 50);
-            System.out.println(gym.getTraining(training.getId()).orElseThrow());
+            heading("Profile changes");
+            gym.updateTrainee(nino, new TraineeUpdate("Nino", "Beridze", LocalDate.of(1995, 4, 12), "Batumi"));
+            System.out.println(gym.getTraineeByUsername(nino, nino.username()));
+            System.out.println("active after switch: " + gym.switchTraineeActivation(nino));
+            System.out.println("can log in while deactivated: " + gym.traineeCredentialsMatch(nino));
+            System.out.println("active after switching back: " + gym.switchTraineeActivation(nino));
+            gym.changeTraineePassword(nino, "newPassword1");
+            Credentials changed = new Credentials(nino.username(), "newPassword1");
+            System.out.println("old password still works: " + gym.traineeCredentialsMatch(nino));
+            System.out.println("new password works: " + gym.traineeCredentialsMatch(changed));
 
-            heading("Invalid input");
-            try {
-                gym.createTraining(404L, 1L, "Ghost", new TrainingType("Yoga"), LocalDate.now(), 30);
-            } catch (RuntimeException e) {
-                System.out.println(e.getClass().getSimpleName() + ": " + e.getMessage());
-            }
+            heading("Deleting the trainee");
+            gym.deleteTrainee(changed, changed.username());
+            System.out.println("can still log in: " + gym.traineeCredentialsMatch(changed));
+            System.out.println("trainer trainings left: "
+                    + gym.getTrainerTrainings(levan, levan.username(),
+                    TrainerTrainingCriteria.none()).size());
         }
     }
 
-    private static void heading(String title) {
+    private static void heading(String text) {
         System.out.println();
-        System.out.println("== " + title);
+        System.out.println("== " + text + " ==");
     }
 }
