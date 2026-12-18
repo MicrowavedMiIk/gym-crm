@@ -1,91 +1,89 @@
 package com.gymcrm.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
 import java.time.LocalDate;
 
-public class Training implements Identifiable {
+@Entity
+@Table(name = "trainings")
+public class Training {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long traineeId;
-    private Long trainerId;
-    private String trainingName;
-    private TrainingType trainingType;
-    private LocalDate trainingDate;
-    private int durationMinutes;
 
-    @Override
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "trainee_id", nullable = false)
+    private Trainee trainee;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "trainer_id", nullable = false)
+    private Trainer trainer;
+
+    @Column(name = "training_name", nullable = false)
+    private String trainingName;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "training_type_id", nullable = false)
+    private TrainingType trainingType;
+
+    @Column(name = "training_date", nullable = false)
+    private LocalDate trainingDate;
+
+    @Column(name = "training_duration", nullable = false)
+    private int duration;
+
+    protected Training() {
+    }
+
+    public Training(Trainee trainee, Trainer trainer, String trainingName, TrainingType trainingType,
+                    LocalDate trainingDate, int duration) {
+        this.trainee = trainee;
+        this.trainer = trainer;
+        this.trainingName = trainingName;
+        this.trainingType = trainingType;
+        this.trainingDate = trainingDate;
+        this.duration = duration;
+    }
+
     public Long getId() {
         return id;
     }
 
-    @Override
-    public void setId(Long id) {
-        this.id = id;
+    public Trainee getTrainee() {
+        return trainee;
     }
 
-    public Long getTraineeId() {
-        return traineeId;
-    }
-
-    public void setTraineeId(Long traineeId) {
-        this.traineeId = traineeId;
-    }
-
-    public Long getTrainerId() {
-        return trainerId;
-    }
-
-    public void setTrainerId(Long trainerId) {
-        this.trainerId = trainerId;
+    public Trainer getTrainer() {
+        return trainer;
     }
 
     public String getTrainingName() {
         return trainingName;
     }
 
-    public void setTrainingName(String trainingName) {
-        this.trainingName = trainingName;
-    }
-
     public TrainingType getTrainingType() {
         return trainingType;
-    }
-
-    public void setTrainingType(TrainingType trainingType) {
-        this.trainingType = trainingType;
     }
 
     public LocalDate getTrainingDate() {
         return trainingDate;
     }
 
-    public void setTrainingDate(LocalDate trainingDate) {
-        this.trainingDate = trainingDate;
-    }
-
-    public int getDurationMinutes() {
-        return durationMinutes;
-    }
-
-    public void setDurationMinutes(int durationMinutes) {
-        this.durationMinutes = durationMinutes;
-    }
-
-    public Training copy() {
-        Training copy = new Training();
-        copy.id = id;
-        copy.traineeId = traineeId;
-        copy.trainerId = trainerId;
-        copy.trainingName = trainingName;
-        copy.trainingType = trainingType;
-        copy.trainingDate = trainingDate;
-        copy.durationMinutes = durationMinutes;
-        return copy;
+    public int getDuration() {
+        return duration;
     }
 
     @Override
     public String toString() {
-        return "Training{id=" + id + ", name=" + trainingName + ", type=" + trainingType
-                + ", traineeId=" + traineeId + ", trainerId=" + trainerId
-                + ", date=" + trainingDate + ", minutes=" + durationMinutes + "}";
+        return "Training{id=" + id + ", name=" + trainingName + ", date=" + trainingDate + "}";
     }
 }

@@ -1,11 +1,55 @@
 package com.gymcrm.model;
 
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
-public class Trainee extends User {
+@Entity
+@Table(name = "trainees")
+public class Trainee {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
+
     private String address;
+
+    @OneToOne(optional = false, cascade = CascadeType.ALL)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private User user;
+
+    @ManyToMany
+    @JoinTable(
+            name = "trainee_trainer",
+            joinColumns = @JoinColumn(name = "trainee_id"),
+            inverseJoinColumns = @JoinColumn(name = "trainer_id"))
+    private Set<Trainer> trainers = new HashSet<>();
+
+    @OneToMany(mappedBy = "trainee", cascade = CascadeType.REMOVE)
+    private List<Training> trainings = new ArrayList<>();
+
+    public Long getId() {
+        return id;
+    }
 
     public LocalDate getDateOfBirth() {
         return dateOfBirth;
@@ -23,11 +67,41 @@ public class Trainee extends User {
         this.address = address;
     }
 
-    public Trainee copy() {
-        Trainee copy = new Trainee();
-        copyInto(copy);
-        copy.dateOfBirth = dateOfBirth;
-        copy.address = address;
-        return copy;
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
+    }
+
+    public Set<Trainer> getTrainers() {
+        return trainers;
+    }
+
+    public void replaceTrainers(Collection<Trainer> newTrainers) {
+        trainers.retainAll(newTrainers);
+        trainers.addAll(newTrainers);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Trainee other)) {
+            return false;
+        }
+        return getId() != null && getId().equals(other.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return Trainee.class.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "Trainee{id=" + id + ", user=" + user + "}";
     }
 }

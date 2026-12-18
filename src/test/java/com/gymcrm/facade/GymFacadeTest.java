@@ -1,11 +1,19 @@
 package com.gymcrm.facade;
 
-import com.gymcrm.model.Trainee;
-import com.gymcrm.model.Trainer;
-import com.gymcrm.model.TrainingType;
+import com.gymcrm.dto.Credentials;
+import com.gymcrm.dto.NewTraining;
+import com.gymcrm.dto.TraineeProfile;
+import com.gymcrm.dto.TraineeTrainingCriteria;
+import com.gymcrm.dto.TraineeUpdate;
+import com.gymcrm.dto.TrainerProfile;
+import com.gymcrm.dto.TrainerSummary;
+import com.gymcrm.dto.TrainerTrainingCriteria;
+import com.gymcrm.dto.TrainerUpdate;
+import com.gymcrm.dto.TrainingInfo;
 import com.gymcrm.service.TraineeService;
 import com.gymcrm.service.TrainerService;
 import com.gymcrm.service.TrainingService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -13,15 +21,18 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class GymFacadeTest {
+
+    private static final Credentials CREDENTIALS = new Credentials("Nino.Beridze", "pass");
 
     @Mock
     private TraineeService traineeService;
@@ -29,41 +40,78 @@ class GymFacadeTest {
     private TrainerService trainerService;
     @Mock
     private TrainingService trainingService;
+    private GymFacade facade;
+
+    @BeforeEach
+    void setUp() {
+        facade = new GymFacade(traineeService, trainerService, trainingService);
+    }
 
     @Test
-    void delegatesToServices() {
-        GymFacade facade = new GymFacade(traineeService, trainerService, trainingService);
-        Trainee trainee = new Trainee();
-        Trainer trainer = new Trainer();
-        LocalDate date = LocalDate.of(2026, 1, 1);
-        TrainingType type = new TrainingType("Yoga");
+    void traineeOperationsGoToTheTraineeService() {
+        LocalDate birthday = LocalDate.of(1995, 4, 12);
+        TraineeUpdate update = new TraineeUpdate("Nino", "Beridze", birthday, "Batumi");
+        TraineeProfile profile = new TraineeProfile("Nino.Beridze", "Nino", "Beridze", birthday, "Batumi", true,
+                List.of());
+        TraineeTrainingCriteria criteria = TraineeTrainingCriteria.none();
+        List<TrainingInfo> trainings = List.of();
+        List<TrainerSummary> trainers = List.of();
+        when(traineeService.create("Nino", "Beridze", birthday, "Tbilisi")).thenReturn(CREDENTIALS);
+        when(traineeService.credentialsMatch(CREDENTIALS)).thenReturn(true);
+        when(traineeService.findByUsername(CREDENTIALS, "Nino.Beridze")).thenReturn(profile);
+        when(traineeService.update(CREDENTIALS, update)).thenReturn(profile);
+        when(traineeService.toggleActive(CREDENTIALS)).thenReturn(false);
+        when(traineeService.findTrainings(CREDENTIALS, "Nino.Beridze", criteria)).thenReturn(trainings);
+        when(traineeService.findUnassignedTrainers(CREDENTIALS, "Nino.Beridze")).thenReturn(trainers);
+        when(traineeService.updateTrainers(CREDENTIALS, "Nino.Beridze", List.of("A.B"))).thenReturn(trainers);
 
-        when(traineeService.create("A", "B", date, "x")).thenReturn(trainee);
-        when(traineeService.update(trainee)).thenReturn(trainee);
-        when(traineeService.findById(1L)).thenReturn(Optional.of(trainee));
-        when(traineeService.findAll()).thenReturn(List.of(trainee));
-        when(trainerService.create("C", "D", type)).thenReturn(trainer);
-        when(trainerService.update(trainer)).thenReturn(trainer);
-        when(trainerService.findById(2L)).thenReturn(Optional.of(trainer));
-        when(trainerService.findAll()).thenReturn(List.of(trainer));
-        when(trainingService.findById(3L)).thenReturn(Optional.empty());
-        when(trainingService.findAll()).thenReturn(List.of());
+        assertSame(CREDENTIALS, facade.createTrainee("Nino", "Beridze", birthday, "Tbilisi"));
+        assertTrue(facade.traineeCredentialsMatch(CREDENTIALS));
+        assertSame(profile, facade.getTraineeByUsername(CREDENTIALS, "Nino.Beridze"));
+        assertSame(profile, facade.updateTrainee(CREDENTIALS, update));
+        assertFalse(facade.switchTraineeActivation(CREDENTIALS));
+        assertSame(trainings, facade.getTraineeTrainings(CREDENTIALS, "Nino.Beridze", criteria));
+        assertSame(trainers, facade.getUnassignedTrainers(CREDENTIALS, "Nino.Beridze"));
+        assertSame(trainers, facade.updateTraineeTrainers(CREDENTIALS, "Nino.Beridze", List.of("A.B")));
+        facade.changeTraineePassword(CREDENTIALS, "newPassword1");
+        facade.deleteTrainee(CREDENTIALS, "Nino.Beridze");
 
-        assertSame(trainee, facade.createTrainee("A", "B", date, "x"));
-        assertSame(trainee, facade.updateTrainee(trainee));
-        facade.deleteTrainee(1L);
-        verify(traineeService).delete(1L);
-        assertEquals(1, facade.listTrainees().size());
-        assertSame(trainee, facade.getTrainee(1L).orElseThrow());
+        verify(traineeService).changePassword(CREDENTIALS, "newPassword1");
+        verify(traineeService).delete(CREDENTIALS, "Nino.Beridze");
+    }
 
-        assertSame(trainer, facade.createTrainer("C", "D", type));
-        assertSame(trainer, facade.updateTrainer(trainer));
-        assertSame(trainer, facade.getTrainer(2L).orElseThrow());
-        assertEquals(1, facade.listTrainers().size());
+    @Test
+    void trainerOperationsGoToTheTrainerService() {
+        TrainerUpdate update = new TrainerUpdate("Levan", "Kapanadze", "Yoga");
+        TrainerProfile profile = new TrainerProfile("Levan.Kapanadze", "Levan", "Kapanadze", "Yoga", true, List.of());
+        TrainerTrainingCriteria criteria = TrainerTrainingCriteria.none();
+        List<TrainingInfo> trainings = List.of();
+        when(trainerService.create("Levan", "Kapanadze", "Yoga")).thenReturn(CREDENTIALS);
+        when(trainerService.credentialsMatch(CREDENTIALS)).thenReturn(true);
+        when(trainerService.findByUsername(CREDENTIALS, "Levan.Kapanadze")).thenReturn(profile);
+        when(trainerService.update(CREDENTIALS, update)).thenReturn(profile);
+        when(trainerService.toggleActive(CREDENTIALS)).thenReturn(true);
+        when(trainerService.findTrainings(CREDENTIALS, "Levan.Kapanadze", criteria)).thenReturn(trainings);
 
-        facade.createTraining(1L, 2L, "n", type, date, 30);
-        verify(trainingService).create(1L, 2L, "n", type, date, 30);
-        assertEquals(Optional.empty(), facade.getTraining(3L));
-        assertEquals(0, facade.listTrainings().size());
+        assertSame(CREDENTIALS, facade.createTrainer("Levan", "Kapanadze", "Yoga"));
+        assertTrue(facade.trainerCredentialsMatch(CREDENTIALS));
+        assertSame(profile, facade.getTrainerByUsername(CREDENTIALS, "Levan.Kapanadze"));
+        assertSame(profile, facade.updateTrainer(CREDENTIALS, update));
+        assertTrue(facade.switchTrainerActivation(CREDENTIALS));
+        assertSame(trainings, facade.getTrainerTrainings(CREDENTIALS, "Levan.Kapanadze", criteria));
+        facade.changeTrainerPassword(CREDENTIALS, "newPassword1");
+
+        verify(trainerService).changePassword(CREDENTIALS, "newPassword1");
+    }
+
+    @Test
+    void addingATrainingGoesToTheTrainingService() {
+        NewTraining request = new NewTraining("Nino.Beridze", "Levan.Kapanadze", "Run", "Fitness",
+                LocalDate.of(2026, 3, 1), 30);
+        TrainingInfo info = new TrainingInfo("Run", LocalDate.of(2026, 3, 1), "Fitness", 30, "Nino Beridze",
+                "Levan Kapanadze");
+        when(trainingService.add(CREDENTIALS, request)).thenReturn(info);
+
+        assertEquals(info, facade.addTraining(CREDENTIALS, request));
     }
 }
