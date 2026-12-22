@@ -32,7 +32,6 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -43,6 +42,8 @@ import static org.mockito.Mockito.when;
 class TrainerServiceTest {
 
     private static final Credentials CREDENTIALS = new Credentials("Levan.Kapanadze", "pass");
+
+    private static final TrainerTrainingCriteria NO_FILTERS = new TrainerTrainingCriteria(null, null, null);
 
     @Mock
     private TrainerRepository trainers;
@@ -113,13 +114,6 @@ class TrainerServiceTest {
     }
 
     @Test
-    void credentialsMatchAsksTheAuthenticationService() {
-        when(authentication.trainerCredentialsMatch(CREDENTIALS)).thenReturn(true);
-
-        assertTrue(service.credentialsMatch(CREDENTIALS));
-    }
-
-    @Test
     void findByUsernameIncludesAssignedTrainees() {
         Trainee trainee = TestData.trainee(5L, "Nino.Beridze");
         when(trainers.findByUsername("Levan.Kapanadze")).thenReturn(Optional.of(trainer));
@@ -142,60 +136,16 @@ class TrainerServiceTest {
     }
 
     @Test
-    void changePasswordDelegatesToAccountManager() {
-        when(authentication.authenticateTrainer(CREDENTIALS)).thenReturn(trainer);
-
-        service.changePassword(CREDENTIALS, "newPassword1");
-
-        verify(accounts).changePassword(trainer.getUser(), "newPassword1");
-    }
-
-    @Test
-    void updateChangesNamesAndSpecialization() {
-        when(authentication.authenticateTrainer(CREDENTIALS)).thenReturn(trainer);
-        when(trainingTypes.findByName("Yoga")).thenReturn(Optional.of(TestData.trainingType("Yoga")));
-        when(trainees.findByTrainerId(1L)).thenReturn(List.of());
-
-        TrainerProfile profile = service.update(CREDENTIALS, new TrainerUpdate(" Mari ", "Gelashvili", "Yoga"));
-
-        assertEquals("Mari", trainer.getUser().getFirstName());
-        assertEquals("Gelashvili", trainer.getUser().getLastName());
-        assertEquals("Yoga", profile.specialization());
-        assertEquals("Levan.Kapanadze", trainer.getUser().getUsername());
-    }
-
-    @Test
-    void updateWithUnknownSpecializationChangesNothing() {
-        when(authentication.authenticateTrainer(CREDENTIALS)).thenReturn(trainer);
-        when(trainingTypes.findByName("Chess")).thenReturn(Optional.empty());
-
-        assertThrows(EntityNotFoundException.class,
-                () -> service.update(CREDENTIALS, new TrainerUpdate("Mari", "Gelashvili", "Chess")));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(CREDENTIALS, new TrainerUpdate(" ", "Gelashvili", "Yoga")));
-        assertThrows(IllegalArgumentException.class, () -> service.update(CREDENTIALS, null));
-        assertEquals("Levan", trainer.getUser().getFirstName());
-        assertEquals("Fitness", trainer.getSpecialization().getName());
-    }
-
-    @Test
-    void toggleActiveDelegatesToAccountManager() {
-        when(authentication.authenticateTrainerIgnoringStatus(CREDENTIALS)).thenReturn(trainer);
-        when(accounts.toggleActive(trainer.getUser())).thenReturn(false);
-
-        assertEquals(false, service.toggleActive(CREDENTIALS));
-    }
-
-    @Test
     void findTrainingsMapsResultsAndUsesEmptyCriteriaByDefault() {
         Trainee trainee = TestData.trainee(5L, "Nino.Beridze");
         Training training = new Training(trainee, trainer, "Morning run", TestData.trainingType("Fitness"),
                 LocalDate.of(2026, 3, 1), 45);
         when(authentication.authenticateTrainer(CREDENTIALS)).thenReturn(trainer);
-        when(trainings.findForTrainer(eq("Levan.Kapanadze"), eq(TrainerTrainingCriteria.none())))
+        when(trainings.findForTrainer(eq("Levan.Kapanadze"), eq(NO_FILTERS)))
                 .thenReturn(List.of(training));
 
-        List<TrainingInfo> result = service.findTrainings(CREDENTIALS, "Levan.Kapanadze", null);
+        List<TrainingInfo> result = service.findTrainings(CREDENTIALS, "Levan.Kapanadze",
+                NO_FILTERS);
 
         assertEquals(1, result.size());
         assertEquals("Nino Beridze", result.get(0).traineeName());
@@ -210,7 +160,35 @@ class TrainerServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.findTrainings(CREDENTIALS, "Levan.Kapanadze", backwards));
         assertThrows(AccessDeniedException.class,
-                () -> service.findTrainings(CREDENTIALS, "Other.Person", null));
+                () -> service.findTrainings(CREDENTIALS, "Other.Person", NO_FILTERS));
         verifyNoInteractions(trainings);
+    }
+
+    @Test
+    void updateChangesNamesAndActiveFlagButNotSpecialization() {
+        when(authentication.authenticateTrainer(CREDENTIALS)).thenReturn(trainer);
+        when(trainees.findByTrainerId(1L)).thenReturn(List.of());
+
+        TrainerProfile profile = service.update(CREDENTIALS, "Levan.Kapanadze",
+                new TrainerUpdate("Levan.Kapanadze", " Mari ", "Gelashvili", false));
+
+        assertEquals("Mari", trainer.getUser().getFirstName());
+        assertEquals("Gelashvili", trainer.getUser().getLastName());
+        assertEquals("Fitness", profile.specialization());
+        verify(accounts).setActive(trainer.getUser(), false);
+    }
+
+    @Test
+    void invalidOrForeignUpdateChangesNothing() {
+        when(authentication.authenticateTrainer(CREDENTIALS)).thenReturn(trainer);
+        TrainerUpdate blank = new TrainerUpdate("Levan.Kapanadze", " ", "Gelashvili", true);
+        TrainerUpdate foreign = new TrainerUpdate("Other.Person", "Mari", "Gelashvili", true);
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(CREDENTIALS, "Levan.Kapanadze", blank));
+        assertThrows(IllegalArgumentException.class, () -> service.update(CREDENTIALS, "Levan.Kapanadze", null));
+        assertThrows(AccessDeniedException.class, () -> service.update(CREDENTIALS, "Levan.Kapanadze", foreign));
+        assertThrows(AccessDeniedException.class, () -> service.update(CREDENTIALS, "Other.Person", blank));
+        assertEquals("Levan", trainer.getUser().getFirstName());
+        verifyNoInteractions(accounts);
     }
 }

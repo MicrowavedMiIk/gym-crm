@@ -1,5 +1,6 @@
 package com.gymcrm.service;
 
+import com.gymcrm.exception.StateConflictException;
 import com.gymcrm.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,7 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AccountManager {
 
-    static final int MIN_PASSWORD_LENGTH = 8;
+    public static final int MIN_PASSWORD_LENGTH = 8;
 
     private static final Logger log = LoggerFactory.getLogger(AccountManager.class);
 
@@ -29,9 +30,23 @@ public class AccountManager {
         log.info("Password changed for '{}'", user.getUsername());
     }
 
-    public boolean toggleActive(User user) {
-        user.setActive(!user.isActive());
-        log.info("User '{}' is now {}", user.getUsername(), user.isActive() ? "active" : "inactive");
-        return user.isActive();
+    public void setActive(User user, boolean active) {
+        if (user.isActive() == active) {
+            return;
+        }
+        user.setActive(active);
+        log.info("User '{}' is now {}", user.getUsername(), state(active));
+    }
+
+    public void changeActive(User user, boolean active) {
+        if (user.isActive() == active) {
+            log.warn("User '{}' is already {}", user.getUsername(), state(active));
+            throw new StateConflictException("User '" + user.getUsername() + "' is already " + state(active));
+        }
+        setActive(user, active);
+    }
+
+    private static String state(boolean active) {
+        return active ? "active" : "inactive";
     }
 }

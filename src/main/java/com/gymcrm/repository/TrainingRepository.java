@@ -22,7 +22,6 @@ public class TrainingRepository {
             + "join fetch tg.trainer tr join fetch tr.user tru "
             + "join fetch tg.trainingType ty ";
 
-    /** Matches "John", "Smith", "John Smith" and "Smith John", ignoring case and extra spaces. */
     private static final String NAME_MATCH = "(lower(%1$s.firstName) = :%2$s or lower(%1$s.lastName) = :%2$s"
             + " or lower(concat(%1$s.firstName, ' ', %1$s.lastName)) = :%2$s"
             + " or lower(concat(%1$s.lastName, ' ', %1$s.firstName)) = :%2$s)";

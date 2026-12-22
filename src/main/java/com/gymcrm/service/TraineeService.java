@@ -6,7 +6,6 @@ import com.gymcrm.dto.TraineeTrainingCriteria;
 import com.gymcrm.dto.TraineeUpdate;
 import com.gymcrm.dto.TrainerSummary;
 import com.gymcrm.dto.TrainingInfo;
-import com.gymcrm.exception.AccessDeniedException;
 import com.gymcrm.exception.EntityNotFoundException;
 import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
@@ -63,28 +62,21 @@ public class TraineeService {
     }
 
     @Transactional(readOnly = true)
-    public boolean credentialsMatch(Credentials credentials) {
-        return authentication.traineeCredentialsMatch(credentials);
-    }
-
-    @Transactional(readOnly = true)
     public TraineeProfile findByUsername(Credentials credentials, String username) {
-        authentication.authenticateTrainee(credentials);
-        Trainee trainee = requireTrainee(username);
+        Trainee caller = authentication.authenticateTrainee(credentials);
+        AccessRules.requireSelf(caller.getUser(), username);
+        Trainee trainee = trainees.findWithTrainersByUsername(username)
+                .orElseThrow(() -> new EntityNotFoundException("Trainee", username));
         log.debug("Selected trainee '{}'", username);
         return ProfileMapper.toProfile(trainee);
     }
 
     @Transactional
-    public void changePassword(Credentials credentials, String newPassword) {
+    public TraineeProfile update(Credentials credentials, String username, TraineeUpdate update) {
         Trainee trainee = authentication.authenticateTrainee(credentials);
-        accounts.changePassword(trainee.getUser(), newPassword);
-    }
-
-    @Transactional
-    public TraineeProfile update(Credentials credentials, TraineeUpdate update) {
-        Trainee trainee = authentication.authenticateTrainee(credentials);
+        AccessRules.requireSelf(trainee.getUser(), username);
         Validation.requireNonNull(update, "Update");
+        AccessRules.requireSelf(trainee.getUser(), update.username());
         String first = Validation.requireText(update.firstName(), "First name");
         String last = Validation.requireText(update.lastName(), "Last name");
         Validation.requireNotInFuture(update.dateOfBirth(), "Date of birth");
@@ -93,20 +85,15 @@ public class TraineeService {
         user.setLastName(last);
         trainee.setDateOfBirth(update.dateOfBirth());
         trainee.setAddress(update.address());
+        accounts.setActive(user, update.active());
         log.info("Updated trainee '{}'", user.getUsername());
         return ProfileMapper.toProfile(trainee);
     }
 
     @Transactional
-    public boolean toggleActive(Credentials credentials) {
-        Trainee trainee = authentication.authenticateTraineeIgnoringStatus(credentials);
-        return accounts.toggleActive(trainee.getUser());
-    }
-
-    @Transactional
     public void delete(Credentials credentials, String username) {
         Trainee trainee = authentication.authenticateTrainee(credentials);
-        requireSelf(trainee, username);
+        AccessRules.requireSelf(trainee.getUser(), username);
         trainees.delete(trainee);
         log.info("Deleted trainee '{}' with all of their trainings", username);
     }
@@ -115,10 +102,9 @@ public class TraineeService {
     public List<TrainingInfo> findTrainings(Credentials credentials, String username,
                                             TraineeTrainingCriteria criteria) {
         Trainee trainee = authentication.authenticateTrainee(credentials);
-        requireSelf(trainee, username);
-        TraineeTrainingCriteria effective = criteria == null ? TraineeTrainingCriteria.none() : criteria;
-        Validation.requireValidRange(effective.from(), effective.to());
-        List<TrainingInfo> found = trainings.findForTrainee(username, effective).stream()
+        AccessRules.requireSelf(trainee.getUser(), username);
+        Validation.requireValidRange(criteria.from(), criteria.to());
+        List<TrainingInfo> found = trainings.findForTrainee(username, criteria).stream()
                 .map(ProfileMapper::toInfo)
                 .toList();
         log.debug("Found {} trainings for trainee '{}'", found.size(), username);
@@ -128,7 +114,7 @@ public class TraineeService {
     @Transactional(readOnly = true)
     public List<TrainerSummary> findUnassignedTrainers(Credentials credentials, String username) {
         Trainee trainee = authentication.authenticateTrainee(credentials);
-        requireSelf(trainee, username);
+        AccessRules.requireSelf(trainee.getUser(), username);
         return trainers.findNotAssignedTo(trainee.getId()).stream()
                 .map(ProfileMapper::toSummary)
                 .toList();
@@ -138,7 +124,7 @@ public class TraineeService {
     public List<TrainerSummary> updateTrainers(Credentials credentials, String username,
                                                Collection<String> trainerUsernames) {
         Trainee trainee = authentication.authenticateTrainee(credentials);
-        requireSelf(trainee, username);
+        AccessRules.requireSelf(trainee.getUser(), username);
         Validation.requireNonNull(trainerUsernames, "Trainer usernames");
         Set<String> wanted = new LinkedHashSet<>();
         trainerUsernames.forEach(name -> wanted.add(Validation.requireText(name, "Trainer username")));
@@ -151,20 +137,5 @@ public class TraineeService {
         trainee.replaceTrainers(found);
         log.info("Trainee '{}' now has {} trainers", username, found.size());
         return found.stream().map(ProfileMapper::toSummary).toList();
-    }
-
-    private Trainee requireTrainee(String username) {
-        Validation.requireText(username, "Username");
-        return trainees.findWithTrainersByUsername(username).orElseThrow(() -> {
-            log.warn("Trainee '{}' not found", username);
-            return new EntityNotFoundException("Trainee", username);
-        });
-    }
-
-    private static void requireSelf(Trainee trainee, String username) {
-        if (username == null || !trainee.getUser().getUsername().equals(username)) {
-            log.warn("User '{}' tried to access the data of '{}'", trainee.getUser().getUsername(), username);
-            throw new AccessDeniedException("A trainee can only access their own data");
-        }
     }
 }

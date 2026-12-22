@@ -28,7 +28,6 @@ public class Pbkdf2PasswordHasher implements PasswordHasher {
         this(DEFAULT_ITERATIONS);
     }
 
-    /** Iterations come from {@code security.pbkdf2.iterations}; hashes already stored keep their own count. */
     @Autowired
     public Pbkdf2PasswordHasher(@Value("${security.pbkdf2.iterations:" + DEFAULT_ITERATIONS + "}") int iterations) {
         if (iterations < 1) {

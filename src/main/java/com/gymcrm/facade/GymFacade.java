@@ -10,9 +10,13 @@ import com.gymcrm.dto.TrainerSummary;
 import com.gymcrm.dto.TrainerTrainingCriteria;
 import com.gymcrm.dto.TrainerUpdate;
 import com.gymcrm.dto.TrainingInfo;
+import com.gymcrm.dto.TrainingTypeInfo;
+import com.gymcrm.service.AccountService;
+import com.gymcrm.service.Role;
 import com.gymcrm.service.TraineeService;
 import com.gymcrm.service.TrainerService;
 import com.gymcrm.service.TrainingService;
+import com.gymcrm.service.TrainingTypeService;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -25,12 +29,37 @@ public class GymFacade {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
+    private final AccountService accountService;
+    private final TrainingTypeService trainingTypeService;
 
     public GymFacade(TraineeService traineeService, TrainerService trainerService,
-                     TrainingService trainingService) {
+                     TrainingService trainingService, AccountService accountService,
+                     TrainingTypeService trainingTypeService) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
+        this.accountService = accountService;
+        this.trainingTypeService = trainingTypeService;
+    }
+
+    public void login(Credentials credentials) {
+        accountService.login(credentials);
+    }
+
+    public void changePassword(Credentials credentials, String newPassword) {
+        accountService.changePassword(credentials, newPassword);
+    }
+
+    public void setTraineeActive(Credentials credentials, String username, boolean active) {
+        accountService.changeActivation(credentials, username, Role.TRAINEE, active);
+    }
+
+    public void setTrainerActive(Credentials credentials, String username, boolean active) {
+        accountService.changeActivation(credentials, username, Role.TRAINER, active);
+    }
+
+    public List<TrainingTypeInfo> getTrainingTypes(Credentials credentials) {
+        return trainingTypeService.findAll(credentials);
     }
 
     public Credentials createTrainer(String firstName, String lastName, String specialization) {
@@ -41,14 +70,6 @@ public class GymFacade {
         return traineeService.create(firstName, lastName, dateOfBirth, address);
     }
 
-    public boolean traineeCredentialsMatch(Credentials credentials) {
-        return traineeService.credentialsMatch(credentials);
-    }
-
-    public boolean trainerCredentialsMatch(Credentials credentials) {
-        return trainerService.credentialsMatch(credentials);
-    }
-
     public TrainerProfile getTrainerByUsername(Credentials credentials, String username) {
         return trainerService.findByUsername(credentials, username);
     }
@@ -57,28 +78,12 @@ public class GymFacade {
         return traineeService.findByUsername(credentials, username);
     }
 
-    public void changeTraineePassword(Credentials credentials, String newPassword) {
-        traineeService.changePassword(credentials, newPassword);
+    public TrainerProfile updateTrainer(Credentials credentials, String username, TrainerUpdate update) {
+        return trainerService.update(credentials, username, update);
     }
 
-    public void changeTrainerPassword(Credentials credentials, String newPassword) {
-        trainerService.changePassword(credentials, newPassword);
-    }
-
-    public TrainerProfile updateTrainer(Credentials credentials, TrainerUpdate update) {
-        return trainerService.update(credentials, update);
-    }
-
-    public TraineeProfile updateTrainee(Credentials credentials, TraineeUpdate update) {
-        return traineeService.update(credentials, update);
-    }
-
-    public boolean switchTraineeActivation(Credentials credentials) {
-        return traineeService.toggleActive(credentials);
-    }
-
-    public boolean switchTrainerActivation(Credentials credentials) {
-        return trainerService.toggleActive(credentials);
+    public TraineeProfile updateTrainee(Credentials credentials, String username, TraineeUpdate update) {
+        return traineeService.update(credentials, username, update);
     }
 
     public void deleteTrainee(Credentials credentials, String username) {
