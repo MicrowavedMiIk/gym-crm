@@ -15,10 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-/**
- * Checks username and password. Deactivated accounts cannot authenticate, with one exception: the
- * {@code ...IgnoringStatus} methods exist only so a deactivated user can switch the account back on.
- */
 @Service
 @Transactional(readOnly = true)
 public class AuthenticationService {
@@ -48,39 +44,26 @@ public class AuthenticationService {
     }
 
     public Trainee authenticateTrainee(Credentials credentials) {
-        return traineeOf(verifyPassword(credentials), true);
+        User user = verifyPassword(credentials);
+        Trainee trainee = traineeOf(user);
+        requireActive(user);
+        return trainee;
     }
 
     public Trainer authenticateTrainer(Credentials credentials) {
-        return trainerOf(verifyPassword(credentials), true);
+        User user = verifyPassword(credentials);
+        Trainer trainer = trainerOf(user);
+        requireActive(user);
+        return trainer;
     }
 
-    /** Only for switching a trainee's activation, which must work for a deactivated account too. */
-    public Trainee authenticateTraineeIgnoringStatus(Credentials credentials) {
-        return traineeOf(verifyPassword(credentials), false);
-    }
-
-    /** Only for switching a trainer's activation, which must work for a deactivated account too. */
-    public Trainer authenticateTrainerIgnoringStatus(Credentials credentials) {
-        return trainerOf(verifyPassword(credentials), false);
-    }
-
-    public boolean traineeCredentialsMatch(Credentials credentials) {
-        try {
-            authenticateTrainee(credentials);
-            return true;
-        } catch (AuthenticationException | IllegalArgumentException e) {
-            return false;
+    public User authenticateIgnoringStatus(Credentials credentials, Role role) {
+        User user = verifyPassword(credentials);
+        switch (role) {
+            case TRAINEE -> traineeOf(user);
+            case TRAINER -> trainerOf(user);
         }
-    }
-
-    public boolean trainerCredentialsMatch(Credentials credentials) {
-        try {
-            authenticateTrainer(credentials);
-            return true;
-        } catch (AuthenticationException | IllegalArgumentException e) {
-            return false;
-        }
+        return user;
     }
 
     private User verifyPassword(Credentials credentials) {
@@ -89,7 +72,7 @@ public class AuthenticationService {
         Validation.requireText(credentials.password(), "Password");
         Optional<User> found = users.findByUsername(username);
         if (found.isEmpty()) {
-            hasher.consumeTime(credentials.password()); // same cost as a real check: no username enumeration
+            hasher.consumeTime(credentials.password());
             throw failed(username);
         }
         User user = found.get();
@@ -99,26 +82,18 @@ public class AuthenticationService {
         return user;
     }
 
-    private Trainee traineeOf(User user, boolean mustBeActive) {
-        Trainee trainee = trainees.findByUsername(user.getUsername()).orElseThrow(() -> {
+    private Trainee traineeOf(User user) {
+        return trainees.findByUsername(user.getUsername()).orElseThrow(() -> {
             log.warn("User '{}' is not a trainee", user.getUsername());
             return new AuthenticationException(FAILURE_MESSAGE);
         });
-        if (mustBeActive) {
-            requireActive(user);
-        }
-        return trainee;
     }
 
-    private Trainer trainerOf(User user, boolean mustBeActive) {
-        Trainer trainer = trainers.findByUsername(user.getUsername()).orElseThrow(() -> {
+    private Trainer trainerOf(User user) {
+        return trainers.findByUsername(user.getUsername()).orElseThrow(() -> {
             log.warn("User '{}' is not a trainer", user.getUsername());
             return new AuthenticationException(FAILURE_MESSAGE);
         });
-        if (mustBeActive) {
-            requireActive(user);
-        }
-        return trainer;
     }
 
     private void requireActive(User user) {

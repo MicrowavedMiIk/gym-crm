@@ -13,7 +13,6 @@ import com.gymcrm.model.User;
 import com.gymcrm.repository.TraineeRepository;
 import com.gymcrm.repository.TrainerRepository;
 import com.gymcrm.repository.TrainingRepository;
-import com.gymcrm.repository.TrainingTypeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,8 +44,6 @@ class TrainingServiceTest {
     @Mock
     private TrainerRepository trainers;
     @Mock
-    private TrainingTypeRepository trainingTypes;
-    @Mock
     private AuthenticationService authentication;
 
     private TrainingService service;
@@ -55,14 +52,14 @@ class TrainingServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TrainingService(trainings, trainees, trainers, trainingTypes, authentication);
+        service = new TrainingService(trainings, trainees, trainers, authentication);
         trainee = TestData.trainee(1L, "Nino.Beridze");
         trainer = TestData.trainer(2L, "Levan.Kapanadze", "Fitness");
     }
 
-    private NewTraining request(String traineeUsername, String trainerUsername, String name, String type,
+    private NewTraining request(String traineeUsername, String trainerUsername, String name,
                                 LocalDate date, int minutes) {
-        return new NewTraining(traineeUsername, trainerUsername, name, type, date, minutes);
+        return new NewTraining(traineeUsername, trainerUsername, name, date, minutes);
     }
 
     private void callerIs(User user) {
@@ -74,11 +71,10 @@ class TrainingServiceTest {
         callerIs(trainee.getUser());
         when(trainees.findByUsername("Nino.Beridze")).thenReturn(Optional.of(trainee));
         when(trainers.findByUsername("Levan.Kapanadze")).thenReturn(Optional.of(trainer));
-        when(trainingTypes.findByName("Fitness")).thenReturn(Optional.of(TestData.trainingType("Fitness")));
         when(trainings.save(any(Training.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         TrainingInfo info = service.add(NINO,
-                request("Nino.Beridze", "Levan.Kapanadze", " Morning run ", "Fitness", DATE, 45));
+                request("Nino.Beridze", "Levan.Kapanadze", " Morning run ", DATE, 45));
 
         ArgumentCaptor<Training> saved = ArgumentCaptor.forClass(Training.class);
         verify(trainings).save(saved.capture());
@@ -88,6 +84,7 @@ class TrainingServiceTest {
         assertEquals(DATE, saved.getValue().getTrainingDate());
         assertEquals(45, saved.getValue().getDuration());
         assertEquals("Morning run", info.name());
+        assertEquals("Fitness", info.trainingType());
         assertEquals("Nino Beridze", info.traineeName());
         assertEquals("Levan Kapanadze", info.trainerName());
     }
@@ -97,10 +94,9 @@ class TrainingServiceTest {
         callerIs(trainer.getUser());
         when(trainees.findByUsername("Nino.Beridze")).thenReturn(Optional.of(trainee));
         when(trainers.findByUsername("Levan.Kapanadze")).thenReturn(Optional.of(trainer));
-        when(trainingTypes.findByName("Fitness")).thenReturn(Optional.of(TestData.trainingType("Fitness")));
         when(trainings.save(any(Training.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "Run", "Fitness", DATE, 30));
+        service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "Run", DATE, 30));
 
         verify(trainings).save(any(Training.class));
     }
@@ -111,17 +107,15 @@ class TrainingServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.add(NINO, null));
         assertThrows(IllegalArgumentException.class,
-                () -> service.add(NINO, request(" ", "Levan.Kapanadze", "Run", "Fitness", DATE, 30)));
+                () -> service.add(NINO, request(" ", "Levan.Kapanadze", "Run", DATE, 30)));
         assertThrows(IllegalArgumentException.class,
-                () -> service.add(NINO, request("Nino.Beridze", null, "Run", "Fitness", DATE, 30)));
+                () -> service.add(NINO, request("Nino.Beridze", null, "Run", DATE, 30)));
         assertThrows(IllegalArgumentException.class,
-                () -> service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "", "Fitness", DATE, 30)));
+                () -> service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "", DATE, 30)));
         assertThrows(IllegalArgumentException.class,
-                () -> service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "Run", " ", DATE, 30)));
+                () -> service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "Run", null, 30)));
         assertThrows(IllegalArgumentException.class,
-                () -> service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "Run", "Fitness", null, 30)));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "Run", "Fitness", DATE, 0)));
+                () -> service.add(NINO, request("Nino.Beridze", "Levan.Kapanadze", "Run", DATE, 0)));
         verify(trainings, never()).save(any());
     }
 
@@ -130,22 +124,18 @@ class TrainingServiceTest {
         callerIs(TestData.user("Someone.Else", "Someone", "Else"));
 
         assertThrows(AccessDeniedException.class, () -> service.add(NINO,
-                request("Nino.Beridze", "Levan.Kapanadze", "Run", "Fitness", DATE, 30)));
+                request("Nino.Beridze", "Levan.Kapanadze", "Run", DATE, 30)));
         verify(trainings, never()).save(any());
     }
 
     @Test
-    void addFailsForUnknownTraineeTrainerOrType() {
+    void addFailsForUnknownTrainer() {
         callerIs(trainee.getUser());
         when(trainees.findByUsername("Nino.Beridze")).thenReturn(Optional.of(trainee));
-        when(trainers.findByUsername("Levan.Kapanadze")).thenReturn(Optional.of(trainer));
         when(trainers.findByUsername("Ghost.Trainer")).thenReturn(Optional.empty());
-        when(trainingTypes.findByName("Chess")).thenReturn(Optional.empty());
 
         assertThrows(EntityNotFoundException.class, () -> service.add(NINO,
-                request("Nino.Beridze", "Ghost.Trainer", "Run", "Fitness", DATE, 30)));
-        assertThrows(EntityNotFoundException.class, () -> service.add(NINO,
-                request("Nino.Beridze", "Levan.Kapanadze", "Run", "Chess", DATE, 30)));
+                request("Nino.Beridze", "Ghost.Trainer", "Run", DATE, 30)));
         verify(trainings, never()).save(any());
     }
 }

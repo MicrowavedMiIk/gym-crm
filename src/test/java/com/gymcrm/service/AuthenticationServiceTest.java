@@ -17,10 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -85,8 +83,6 @@ class AuthenticationServiceTest {
         assertThrows(AuthenticationException.class, () -> authentication.authenticate(NINO));
         assertThrows(AuthenticationException.class, () -> authentication.authenticateTrainee(NINO));
         assertThrows(AuthenticationException.class, () -> authentication.authenticateTrainer(NINO));
-        assertFalse(authentication.traineeCredentialsMatch(NINO));
-        assertFalse(authentication.trainerCredentialsMatch(NINO));
     }
 
     @Test
@@ -100,8 +96,8 @@ class AuthenticationServiceTest {
         when(trainees.findByUsername("Nino.Beridze")).thenReturn(Optional.of(trainee));
         when(trainers.findByUsername("Nino.Beridze")).thenReturn(Optional.of(trainer));
 
-        assertSame(trainee, authentication.authenticateTraineeIgnoringStatus(NINO));
-        assertSame(trainer, authentication.authenticateTrainerIgnoringStatus(NINO));
+        assertSame(user, authentication.authenticateIgnoringStatus(NINO, Role.TRAINEE));
+        assertSame(user, authentication.authenticateIgnoringStatus(NINO, Role.TRAINER));
     }
 
     @Test
@@ -111,8 +107,8 @@ class AuthenticationServiceTest {
         when(hasher.matches("correct-pass", "stored-hash")).thenReturn(false, true);
         when(trainees.findByUsername("Nino.Beridze")).thenReturn(Optional.empty());
 
-        assertThrows(AuthenticationException.class, () -> authentication.authenticateTraineeIgnoringStatus(NINO));
-        assertThrows(AuthenticationException.class, () -> authentication.authenticateTraineeIgnoringStatus(NINO));
+        assertThrows(AuthenticationException.class, () -> authentication.authenticateIgnoringStatus(NINO, Role.TRAINEE));
+        assertThrows(AuthenticationException.class, () -> authentication.authenticateIgnoringStatus(NINO, Role.TRAINEE));
     }
 
     @Test
@@ -148,20 +144,5 @@ class AuthenticationServiceTest {
 
         assertThrows(AuthenticationException.class, () -> authentication.authenticateTrainee(NINO));
         assertThrows(AuthenticationException.class, () -> authentication.authenticateTrainer(NINO));
-    }
-
-    @Test
-    void credentialsMatchReportsTrueOnlyForTheRightRole() {
-        when(users.findByUsername("Nino.Beridze"))
-                .thenReturn(Optional.of(TestData.user("Nino.Beridze", "Nino", "Beridze")));
-        when(hasher.matches("correct-pass", "stored-hash")).thenReturn(true);
-        when(trainees.findByUsername("Nino.Beridze"))
-                .thenReturn(Optional.of(TestData.trainee(1L, "Nino.Beridze")));
-        when(trainers.findByUsername("Nino.Beridze")).thenReturn(Optional.empty());
-
-        assertTrue(authentication.traineeCredentialsMatch(NINO));
-        assertFalse(authentication.trainerCredentialsMatch(NINO));
-        assertFalse(authentication.traineeCredentialsMatch(null));
-        assertFalse(authentication.trainerCredentialsMatch(new Credentials("", "")));
     }
 }

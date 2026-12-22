@@ -28,7 +28,6 @@ public class TraineeRepository {
         return found.stream().findFirst();
     }
 
-    /** Loads the trainee together with trainers, their users and specializations in a single query. */
     public Optional<Trainee> findWithTrainersByUsername(String username) {
         List<Trainee> found = em
                 .createQuery("select t from Trainee t join fetch t.user u "

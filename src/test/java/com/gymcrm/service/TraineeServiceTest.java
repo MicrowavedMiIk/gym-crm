@@ -31,7 +31,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -46,6 +45,8 @@ import static org.mockito.Mockito.when;
 class TraineeServiceTest {
 
     private static final Credentials CREDENTIALS = new Credentials("Nino.Beridze", "pass");
+
+    private static final TraineeTrainingCriteria NO_FILTERS = new TraineeTrainingCriteria(null, null, null, null);
 
     @Mock
     private TraineeRepository trainees;
@@ -99,17 +100,11 @@ class TraineeServiceTest {
     }
 
     @Test
-    void credentialsMatchAsksTheAuthenticationService() {
-        when(authentication.traineeCredentialsMatch(CREDENTIALS)).thenReturn(true);
-
-        assertTrue(service.credentialsMatch(CREDENTIALS));
-    }
-
-    @Test
     void findByUsernameReturnsProfileWithTrainers() {
         Trainer trainer = TestData.trainer(2L, "Levan.Kapanadze", "Fitness");
         trainee.replaceTrainers(List.of(trainer));
         trainee.setAddress("Tbilisi");
+        when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
         when(trainees.findWithTrainersByUsername("Nino.Beridze")).thenReturn(Optional.of(trainee));
 
         TraineeProfile profile = service.findByUsername(CREDENTIALS, "Nino.Beridze");
@@ -119,32 +114,14 @@ class TraineeServiceTest {
         assertTrue(profile.active());
         assertEquals(1, profile.trainers().size());
         assertEquals("Fitness", profile.trainers().get(0).specialization());
-        verify(authentication).authenticateTrainee(CREDENTIALS);
-    }
-
-    @Test
-    void findByUsernameFailsForUnknownTrainee() {
-        when(trainees.findWithTrainersByUsername("Nobody")).thenReturn(Optional.empty());
-
-        assertThrows(EntityNotFoundException.class, () -> service.findByUsername(CREDENTIALS, "Nobody"));
-        assertThrows(IllegalArgumentException.class, () -> service.findByUsername(CREDENTIALS, " "));
-    }
-
-    @Test
-    void changePasswordDelegatesToAccountManager() {
-        when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
-
-        service.changePassword(CREDENTIALS, "newPassword1");
-
-        verify(accounts).changePassword(trainee.getUser(), "newPassword1");
     }
 
     @Test
     void updateChangesProfileFields() {
         when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
 
-        TraineeProfile profile = service.update(CREDENTIALS,
-                new TraineeUpdate(" Ana ", "Lomidze", LocalDate.of(2000, 1, 2), "Batumi"));
+        TraineeProfile profile = service.update(CREDENTIALS, "Nino.Beridze",
+                new TraineeUpdate("Nino.Beridze", " Ana ", "Lomidze", LocalDate.of(2000, 1, 2), "Batumi", true));
 
         assertEquals("Ana", trainee.getUser().getFirstName());
         assertEquals("Lomidze", trainee.getUser().getLastName());
@@ -158,19 +135,12 @@ class TraineeServiceTest {
         when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.update(CREDENTIALS, new TraineeUpdate(" ", "Lomidze", null, "Batumi")));
-        assertThrows(IllegalArgumentException.class, () -> service.update(CREDENTIALS,
-                new TraineeUpdate("Ana", "Lomidze", LocalDate.now().plusDays(1), "Batumi")));
-        assertThrows(IllegalArgumentException.class, () -> service.update(CREDENTIALS, null));
+                () -> service.update(CREDENTIALS, "Nino.Beridze",
+                new TraineeUpdate("Nino.Beridze", " ", "Lomidze", null, "Batumi", true)));
+        assertThrows(IllegalArgumentException.class, () -> service.update(CREDENTIALS, "Nino.Beridze",
+                new TraineeUpdate("Nino.Beridze", "Ana", "Lomidze", LocalDate.now().plusDays(1), "Batumi", true)));
+        assertThrows(IllegalArgumentException.class, () -> service.update(CREDENTIALS, "Nino.Beridze", null));
         assertEquals("Nino", trainee.getUser().getFirstName());
-    }
-
-    @Test
-    void toggleActiveReturnsTheNewState() {
-        when(authentication.authenticateTraineeIgnoringStatus(CREDENTIALS)).thenReturn(trainee);
-        when(accounts.toggleActive(trainee.getUser())).thenReturn(false);
-
-        assertFalse(service.toggleActive(CREDENTIALS));
     }
 
     @Test
@@ -197,10 +167,11 @@ class TraineeServiceTest {
         Training training = new Training(trainee, trainer, "Morning run", TestData.trainingType("Fitness"),
                 LocalDate.of(2026, 3, 1), 45);
         when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
-        when(trainings.findForTrainee(eq("Nino.Beridze"), eq(TraineeTrainingCriteria.none())))
+        when(trainings.findForTrainee(eq("Nino.Beridze"), eq(NO_FILTERS)))
                 .thenReturn(List.of(training));
 
-        List<TrainingInfo> result = service.findTrainings(CREDENTIALS, "Nino.Beridze", null);
+        List<TrainingInfo> result = service.findTrainings(CREDENTIALS, "Nino.Beridze",
+                NO_FILTERS);
 
         assertEquals(1, result.size());
         assertEquals("Morning run", result.get(0).name());
@@ -218,7 +189,7 @@ class TraineeServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.findTrainings(CREDENTIALS, "Nino.Beridze", backwards));
         assertThrows(AccessDeniedException.class,
-                () -> service.findTrainings(CREDENTIALS, "Other.Person", null));
+                () -> service.findTrainings(CREDENTIALS, "Other.Person", NO_FILTERS));
         verifyNoInteractions(trainings);
     }
 
@@ -285,5 +256,34 @@ class TraineeServiceTest {
                 () -> service.updateTrainers(CREDENTIALS, "Nino.Beridze", null));
         assertThrows(IllegalArgumentException.class,
                 () -> service.updateTrainers(CREDENTIALS, "Nino.Beridze", List.of(" ")));
+    }
+
+    @Test
+    void findByUsernameOfAnotherTraineeIsDenied() {
+        when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
+
+        assertThrows(AccessDeniedException.class, () -> service.findByUsername(CREDENTIALS, "Other.Person"));
+        verifyNoInteractions(trainees);
+    }
+
+    @Test
+    void updateAppliesTheActiveFlag() {
+        when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
+
+        service.update(CREDENTIALS, "Nino.Beridze",
+                new TraineeUpdate("Nino.Beridze", "Nino", "Beridze", null, "Batumi", false));
+
+        verify(accounts).setActive(trainee.getUser(), false);
+    }
+
+    @Test
+    void updateForAnotherUsernameIsDenied() {
+        when(authentication.authenticateTrainee(CREDENTIALS)).thenReturn(trainee);
+        TraineeUpdate own = new TraineeUpdate("Nino.Beridze", "Ana", "Lomidze", null, null, true);
+        TraineeUpdate foreign = new TraineeUpdate("Other.Person", "Ana", "Lomidze", null, null, true);
+
+        assertThrows(AccessDeniedException.class, () -> service.update(CREDENTIALS, "Other.Person", own));
+        assertThrows(AccessDeniedException.class, () -> service.update(CREDENTIALS, "Nino.Beridze", foreign));
+        assertEquals("Nino", trainee.getUser().getFirstName());
     }
 }

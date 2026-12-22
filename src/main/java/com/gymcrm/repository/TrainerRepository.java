@@ -40,8 +40,8 @@ public class TrainerRepository {
 
     public List<Trainer> findNotAssignedTo(Long traineeId) {
         return em.createQuery(
-                        "select t from Trainer t join fetch t.user join fetch t.specialization "
-                                + "where t.id not in (select tr.id from Trainee te join te.trainers tr "
+                        "select t from Trainer t join fetch t.user u join fetch t.specialization "
+                                + "where u.active = true and t.id not in (select tr.id from Trainee te join te.trainers tr "
                                 + "where te.id = :traineeId) order by t.id",
                         Trainer.class)
                 .setParameter("traineeId", traineeId)
