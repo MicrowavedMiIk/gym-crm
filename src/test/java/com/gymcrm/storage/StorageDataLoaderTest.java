@@ -26,13 +26,11 @@ class StorageDataLoaderTest {
     private StorageDataLoader loaderFor(String json) throws IOException {
         Path file = dir.resolve("seed.json");
         Files.writeString(file, json);
-        StorageDataLoader loader = new StorageDataLoader();
-        loader.setInitFile(file.toUri().toString());
-        return loader;
+        return new StorageDataLoader(file.toUri().toString());
     }
 
     private EntityStorage<Trainee> traineeStorage() {
-        return new EntityStorage<>("trainees", Trainee.class, Trainee::copy);
+        return new EntityStorage<>("trainees", Trainee.class, Trainee::new);
     }
 
     private void assertSeedRejected(String json) throws IOException {
@@ -80,8 +78,7 @@ class StorageDataLoaderTest {
 
     @Test
     void missingFileFailsFast() {
-        StorageDataLoader loader = new StorageDataLoader();
-        loader.setInitFile("file:/no/such/seed.json");
+        StorageDataLoader loader = new StorageDataLoader("file:/no/such/seed.json");
         EntityStorage<Trainee> storage = traineeStorage();
 
         assertThrows(BeanInitializationException.class,
@@ -120,7 +117,7 @@ class StorageDataLoaderTest {
     @Test
     void trainingWithoutParticipantsFailsFast() throws IOException {
         StorageDataLoader loader = loaderFor("{\"trainings\":[{\"id\":1,\"trainingName\":\"Flow\"}]}");
-        EntityStorage<Training> storage = new EntityStorage<>("trainings", Training.class, Training::copy);
+        EntityStorage<Training> storage = new EntityStorage<>("trainings", Training.class, Training::new);
 
         assertThrows(BeanInitializationException.class,
                 () -> loader.postProcessAfterInitialization(storage, "trainingStorage"));

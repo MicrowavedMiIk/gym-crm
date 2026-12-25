@@ -23,8 +23,7 @@ class UsernameGeneratorTest {
 
     @BeforeEach
     void setUp() {
-        generator = new UsernameGenerator();
-        generator.setLookups(List.of(trainees, trainers));
+        generator = new UsernameGenerator(List.of(trainees, trainers));
     }
 
     @Test

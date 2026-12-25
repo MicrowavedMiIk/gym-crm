@@ -8,9 +8,9 @@ import com.gymcrm.model.Trainee;
 import com.gymcrm.model.Trainer;
 import com.gymcrm.model.Training;
 import com.gymcrm.model.TrainingType;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -36,15 +36,8 @@ class TrainingServiceTest {
     private TraineeDao traineeDao;
     @Mock
     private TrainerDao trainerDao;
+    @InjectMocks
     private TrainingService service;
-
-    @BeforeEach
-    void setUp() {
-        service = new TrainingService();
-        service.setTrainingDao(trainingDao);
-        service.setTraineeDao(traineeDao);
-        service.setTrainerDao(trainerDao);
-    }
 
     @Test
     void createSavesTrainingWhenParticipantsExist() {

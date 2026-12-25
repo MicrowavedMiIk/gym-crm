@@ -2,15 +2,27 @@ package com.gymcrm.dao;
 
 import com.gymcrm.model.Training;
 import com.gymcrm.storage.EntityStorage;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-@Repository
-public class TrainingDao extends AbstractMapDao<Training> {
+import java.util.List;
+import java.util.Optional;
 
-    @Autowired
-    public void setStorage(@Qualifier("trainingStorage") EntityStorage<Training> storage) {
-        bindStorage(storage);
+@Repository
+@RequiredArgsConstructor
+public class TrainingDao {
+
+    private final EntityStorage<Training> storage;
+
+    public Training save(Training training) {
+        return storage.save(training);
+    }
+
+    public Optional<Training> findById(Long id) {
+        return storage.findById(id);
+    }
+
+    public List<Training> findAll() {
+        return storage.findAll();
     }
 }

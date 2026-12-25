@@ -34,24 +34,13 @@ class UserProfileFlowTest {
 
     @BeforeEach
     void setUp() {
-        traineeDao = new TraineeDao();
-        traineeDao.setStorage(new EntityStorage<>("trainees", Trainee.class, Trainee::copy));
-        trainerDao = new TrainerDao();
-        trainerDao.setStorage(new EntityStorage<>("trainers", Trainer.class, Trainer::copy));
+        traineeDao = new TraineeDao(new EntityStorage<>("trainees", Trainee.class, Trainee::new));
+        trainerDao = new TrainerDao(new EntityStorage<>("trainers", Trainer.class, Trainer::new));
 
-        UsernameGenerator usernameGenerator = new UsernameGenerator();
-        usernameGenerator.setLookups(List.of(traineeDao, trainerDao));
-        PasswordGenerator passwordGenerator = new RandomPasswordGenerator();
-
-        traineeService = new TraineeService();
-        traineeService.setTraineeDao(traineeDao);
-        traineeService.setUsernameGenerator(usernameGenerator);
-        traineeService.setPasswordGenerator(passwordGenerator);
-
-        trainerService = new TrainerService();
-        trainerService.setTrainerDao(trainerDao);
-        trainerService.setUsernameGenerator(usernameGenerator);
-        trainerService.setPasswordGenerator(passwordGenerator);
+        ProfileManager profileManager = new ProfileManager(
+                new UsernameGenerator(List.of(traineeDao, trainerDao)), new RandomPasswordGenerator());
+        traineeService = new TraineeService(traineeDao, profileManager);
+        trainerService = new TrainerService(trainerDao, profileManager);
     }
 
     @Test

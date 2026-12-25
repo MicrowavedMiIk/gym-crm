@@ -2,48 +2,44 @@ package com.gymcrm.service;
 
 import com.gymcrm.dao.TraineeDao;
 import com.gymcrm.model.Trainee;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+@Slf4j
 @Service
-public class TraineeService extends AbstractUserService<Trainee> {
+@RequiredArgsConstructor
+public class TraineeService {
 
     private static final String LABEL = "Trainee";
-    private static final Logger log = LoggerFactory.getLogger(TraineeService.class);
 
-    private TraineeDao traineeDao;
-
-    @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
-        this.traineeDao = traineeDao;
-    }
+    private final TraineeDao traineeDao;
+    private final ProfileManager profileManager;
 
     public Trainee create(String firstName, String lastName, LocalDate dateOfBirth, String address) {
         log.debug("Creating trainee");
         Trainee trainee = new Trainee();
-        trainee.setFirstName(Validation.requireText(firstName, "First name"));
-        trainee.setLastName(Validation.requireText(lastName, "Last name"));
+        trainee.setFirstName(firstName);
+        trainee.setLastName(lastName);
         trainee.setDateOfBirth(dateOfBirth);
         trainee.setAddress(address);
-        register(trainee, traineeDao);
+        profileManager.register(trainee, traineeDao);
         log.info("Created trainee id={}", trainee.getUserId());
         return trainee;
     }
 
     public Trainee update(Trainee profile) {
-        Trainee saved = saveChanges(profile, traineeDao, LABEL);
+        Trainee saved = profileManager.update(profile, traineeDao, LABEL);
         log.info("Updated trainee id={}", saved.getUserId());
         return saved;
     }
 
     public void delete(Long id) {
-        requireExisting(id, traineeDao, LABEL);
+        profileManager.getExisting(id, traineeDao, LABEL);
         traineeDao.deleteById(id);
         log.info("Deleted trainee id={}", id);
     }

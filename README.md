@@ -9,14 +9,15 @@ Needs Java 17 and Maven.
     mvn clean verify
     mvn -q compile exec:java
 
-`verify` runs the tests and fails if line coverage drops under 80%. The report is in `target/site/jacoco/index.html`.
+`verify` runs the tests and fails if line coverage drops under 80%. `mvn test` already writes the coverage report (`target/site/jacoco/index.html`) and an HTML test report.
 
 ## How it is put together
 
 - Config is plain Java (`AppConfig`, `StorageConfig`), beans are found with component scan.
-- Each entity has its own `EntityStorage` bean, a `ConcurrentHashMap` plus an id counter. The DAOs get the right one with `@Qualifier`.
+- Each entity has its own `EntityStorage` bean, a `ConcurrentHashMap` plus an id counter. Each DAO gets the right one by its generic type.
 - `StorageDataLoader` is a `BeanPostProcessor`. When a storage bean is created it fills it from the JSON file in `storage.init.file` (`application.properties`). A missing section, a bad record or a duplicate id stops the startup.
-- Services get their DAOs through setters. `GymFacade` takes the three services in its constructor.
+- All dependencies are injected through constructors (Lombok `@RequiredArgsConstructor`).
+- Registration and update rules shared by trainees and trainers live in `ProfileManager`, which both services use.
 - Usernames are `First.Last`, with a number added if it is taken (`John.Smith`, `John.Smith1`). The check ignores case and covers both trainees and trainers. Passwords are 10 random letters and digits.
 
 ## Updates
@@ -25,7 +26,7 @@ Needs Java 17 and Maven.
 
 ## Thread safety
 
-Storage hands out copies, so changing an object you got back does not change what is stored. Registration (generate username and save) is done under one lock so two people with the same name never get the same username.
+Storage hands out copies (the models know nothing about this), so changing an object you got back does not change what is stored. Registration (generate username and save) is done under one lock so two people with the same name never get the same username.
 
 Known limitation: `TrainingService.create` checks that the trainee and trainer exist and then saves, and those two steps are not atomic. Nothing can be deleted through the facade for trainers, but a trainee deleted at the same moment could leave a training that points to nobody. A real database with foreign keys would solve this.
 

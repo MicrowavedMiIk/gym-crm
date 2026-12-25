@@ -6,51 +6,33 @@ import com.gymcrm.dao.TrainingDao;
 import com.gymcrm.exception.EntityNotFoundException;
 import com.gymcrm.model.Training;
 import com.gymcrm.model.TrainingType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.Assert;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class TrainingService {
 
-    private static final Logger log = LoggerFactory.getLogger(TrainingService.class);
-
-    private TrainingDao trainingDao;
-    private TraineeDao traineeDao;
-    private TrainerDao trainerDao;
-
-    @Autowired
-    public void setTrainingDao(TrainingDao trainingDao) {
-        this.trainingDao = trainingDao;
-    }
-
-    @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
-        this.traineeDao = traineeDao;
-    }
-
-    @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) {
-        this.trainerDao = trainerDao;
-    }
+    private final TrainingDao trainingDao;
+    private final TraineeDao traineeDao;
+    private final TrainerDao trainerDao;
 
     public Training create(Long traineeId, Long trainerId, String name, TrainingType type,
                            LocalDate date, int durationMinutes) {
         log.debug("Creating training for trainee={} and trainer={}", traineeId, trainerId);
-        Validation.requireNonNull(traineeId, "Trainee id");
-        Validation.requireNonNull(trainerId, "Trainer id");
-        Validation.requireText(name, "Training name");
-        Validation.requireNonNull(type, "Training type");
-        Validation.requireNonNull(date, "Training date");
-        if (durationMinutes <= 0) {
-            log.warn("Validation failed: training duration {} is not positive", durationMinutes);
-            throw new IllegalArgumentException("Training duration must be positive");
-        }
+        Assert.notNull(traineeId, "Trainee id must not be null");
+        Assert.notNull(trainerId, "Trainer id must not be null");
+        Assert.hasText(name, "Training name must not be blank");
+        Assert.notNull(type, "Training type must not be null");
+        Assert.notNull(date, "Training date must not be null");
+        Assert.isTrue(durationMinutes > 0, "Training duration must be positive");
         requireParticipant(traineeDao.findById(traineeId).isPresent(), "Trainee", traineeId);
         requireParticipant(trainerDao.findById(trainerId).isPresent(), "Trainer", trainerId);
 

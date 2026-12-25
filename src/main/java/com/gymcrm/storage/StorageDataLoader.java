@@ -7,8 +7,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.gymcrm.model.Identifiable;
 import com.gymcrm.model.Training;
 import com.gymcrm.model.User;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.BeanInitializationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -19,10 +18,9 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.InputStream;
 
+@Slf4j
 @Component
 public class StorageDataLoader implements BeanPostProcessor {
-
-    private static final Logger log = LoggerFactory.getLogger(StorageDataLoader.class);
 
     private final JsonMapper mapper = JsonMapper.builder()
             .addModule(new JavaTimeModule())
@@ -30,11 +28,10 @@ public class StorageDataLoader implements BeanPostProcessor {
             .build();
     private final DefaultResourceLoader resourceLoader = new DefaultResourceLoader();
 
-    private String initFile;
+    private final String initFile;
     private JsonNode root;
 
-    @Value("${storage.init.file}")
-    public void setInitFile(String initFile) {
+    public StorageDataLoader(@Value("${storage.init.file}") String initFile) {
         this.initFile = initFile;
     }
 

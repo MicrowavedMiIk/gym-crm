@@ -3,10 +3,14 @@ package com.gymcrm.model;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
+import lombok.Getter;
+
 import java.util.Locale;
 
 public final class TrainingType {
 
+    @Getter
+    @JsonValue
     private final String name;
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
@@ -15,11 +19,6 @@ public final class TrainingType {
             throw new IllegalArgumentException("Training type name must not be blank");
         }
         this.name = name.trim();
-    }
-
-    @JsonValue
-    public String getName() {
-        return name;
     }
 
     @Override

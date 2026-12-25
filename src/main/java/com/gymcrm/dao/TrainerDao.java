@@ -2,15 +2,34 @@ package com.gymcrm.dao;
 
 import com.gymcrm.model.Trainer;
 import com.gymcrm.storage.EntityStorage;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-@Repository
-public class TrainerDao extends AbstractUserDao<Trainer> {
+import java.util.List;
+import java.util.Optional;
 
-    @Autowired
-    public void setStorage(@Qualifier("trainerStorage") EntityStorage<Trainer> storage) {
-        bindStorage(storage);
+@Repository
+@RequiredArgsConstructor
+public class TrainerDao implements ProfileDao<Trainer>, UsernameLookup {
+
+    private final EntityStorage<Trainer> storage;
+
+    @Override
+    public Trainer save(Trainer trainer) {
+        return storage.save(trainer);
+    }
+
+    @Override
+    public Optional<Trainer> findById(Long id) {
+        return storage.findById(id);
+    }
+
+    public List<Trainer> findAll() {
+        return storage.findAll();
+    }
+
+    @Override
+    public boolean existsByUsername(String username) {
+        return storage.anyMatch(user -> username.equalsIgnoreCase(user.getUsername()));
     }
 }

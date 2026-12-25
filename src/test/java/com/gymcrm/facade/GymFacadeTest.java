@@ -8,6 +8,7 @@ import com.gymcrm.service.TrainerService;
 import com.gymcrm.service.TrainingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -29,10 +30,11 @@ class GymFacadeTest {
     private TrainerService trainerService;
     @Mock
     private TrainingService trainingService;
+    @InjectMocks
+    private GymFacade facade;
 
     @Test
     void delegatesToServices() {
-        GymFacade facade = new GymFacade(traineeService, trainerService, trainingService);
         Trainee trainee = new Trainee();
         Trainer trainer = new Trainer();
         LocalDate date = LocalDate.of(2026, 1, 1);

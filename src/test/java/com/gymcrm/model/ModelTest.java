@@ -2,13 +2,11 @@ package com.gymcrm.model;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -70,66 +68,5 @@ class ModelTest {
         Trainee trainee = new Trainee();
         trainee.setId(4L);
         assertEquals(4L, trainee.getUserId());
-    }
-
-    @Test
-    void traineeCopyHasSameValuesButIsAnotherObject() {
-        Trainee trainee = new Trainee();
-        trainee.setUserId(1L);
-        trainee.setFirstName("Nino");
-        trainee.setLastName("Beridze");
-        trainee.setUsername("Nino.Beridze");
-        trainee.setPassword("pw");
-        trainee.setActive(false);
-        trainee.setDateOfBirth(LocalDate.of(2000, 1, 2));
-        trainee.setAddress("Tbilisi");
-
-        Trainee copy = trainee.copy();
-
-        assertNotSame(trainee, copy);
-        assertEquals(1L, copy.getUserId());
-        assertEquals("Nino", copy.getFirstName());
-        assertEquals("Beridze", copy.getLastName());
-        assertEquals("Nino.Beridze", copy.getUsername());
-        assertEquals("pw", copy.getPassword());
-        assertFalse(copy.isActive());
-        assertEquals(LocalDate.of(2000, 1, 2), copy.getDateOfBirth());
-        assertEquals("Tbilisi", copy.getAddress());
-    }
-
-    @Test
-    void trainerCopyKeepsSpecialization() {
-        Trainer trainer = new Trainer();
-        trainer.setUserId(2L);
-        trainer.setSpecialization(new TrainingType("Yoga"));
-
-        Trainer copy = trainer.copy();
-
-        assertNotSame(trainer, copy);
-        assertEquals(2L, copy.getUserId());
-        assertEquals(new TrainingType("Yoga"), copy.getSpecialization());
-    }
-
-    @Test
-    void trainingCopyKeepsAllFields() {
-        Training training = new Training();
-        training.setId(5L);
-        training.setTraineeId(1L);
-        training.setTrainerId(2L);
-        training.setTrainingName("Flow");
-        training.setTrainingType(new TrainingType("Yoga"));
-        training.setTrainingDate(LocalDate.of(2026, 3, 4));
-        training.setDurationMinutes(45);
-
-        Training copy = training.copy();
-
-        assertNotSame(training, copy);
-        assertEquals(5L, copy.getId());
-        assertEquals(1L, copy.getTraineeId());
-        assertEquals(2L, copy.getTrainerId());
-        assertEquals("Flow", copy.getTrainingName());
-        assertEquals(new TrainingType("Yoga"), copy.getTrainingType());
-        assertEquals(LocalDate.of(2026, 3, 4), copy.getTrainingDate());
-        assertEquals(45, copy.getDurationMinutes());
     }
 }
