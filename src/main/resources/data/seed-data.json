@@ -1,0 +1,15 @@
+{
+  "trainees": [
+    {"userId": 1, "firstName": "Tamar",  "lastName": "Gelashvili", "username": "Tamar.Gelashvili", "password": "Xk29fLq0Zp", "active": true, "dateOfBirth": "1994-03-12", "address": "12 Rustaveli Ave, Tbilisi"},
+    {"userId": 2, "firstName": "Giorgi", "lastName": "Beridze",    "username": "Giorgi.Beridze",   "password": "m3TqR8wYc1", "active": true, "dateOfBirth": "1988-11-02", "address": "5 Chavchavadze Ave, Tbilisi"}
+  ],
+  "trainers": [
+    {"userId": 1, "firstName": "Levan", "lastName": "Kapanadze", "username": "Levan.Kapanadze", "password": "Qw7ZtN4bVe", "active": true, "specialization": "Strength"},
+    {"userId": 2, "firstName": "Nino",  "lastName": "Chikovani", "username": "Nino.Chikovani",  "password": "pL0aS9dHgR", "active": true, "specialization": "Yoga"}
+  ],
+  "trainings": [
+    {"id": 1, "traineeId": 1, "trainerId": 1, "trainingName": "Morning Power Lift", "trainingType": "Strength", "trainingDate": "2026-01-12", "durationMinutes": 60},
+    {"id": 2, "traineeId": 1, "trainerId": 2, "trainingName": "Sunrise Flow",       "trainingType": "Yoga",     "trainingDate": "2026-01-14", "durationMinutes": 45},
+    {"id": 3, "traineeId": 2, "trainerId": 1, "trainingName": "Deadlift Basics",    "trainingType": "Strength", "trainingDate": "2026-01-15", "durationMinutes": 90}
+  ]
+}
